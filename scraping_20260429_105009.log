@@ -1,0 +1,38 @@
+2026-04-29 10:50:09,643 | INFO    | Chargement : MSURVEY.csv
+2026-04-29 10:50:09,682 | INFO    |   7 tickets
+2026-04-29 10:50:09,682 | INFO    |   À traiter : 7 tickets
+2026-04-29 10:50:09,682 | INFO    | Démarrage de Edge...
+2026-04-29 10:50:23,308 | INFO    | ============================================================
+2026-04-29 10:50:23,310 | INFO    |   1. CONNECTEZ-VOUS AU PORTAIL MSI
+2026-04-29 10:50:23,310 | INFO    |   2. CLIQUEZ SUR 'OCEANE'
+2026-04-29 10:50:23,310 | INFO    |   3. ATTENDEZ LA PAGE D'ACCUEIL OCÉANE
+2026-04-29 10:50:23,310 | INFO    |   4. Revenez ici et appuyez ENTRÉE
+2026-04-29 10:50:23,312 | INFO    | ============================================================
+2026-04-29 10:51:11,757 | INFO    |   Basculé vers : OCEANE - Page d’accueil
+2026-04-29 10:51:11,792 | INFO    |   URL : https://calipso-oceane.sso.infra.ftgroup/binOceane/Home/StartPage
+2026-04-29 10:51:11,956 | INFO    | [1/7] Ticket : 2508X47452
+2026-04-29 10:51:27,113 | WARNING |   Retry 1/3
+2026-04-29 10:51:45,012 | INFO    |   OK : 56 com, 7 interv
+2026-04-29 10:51:45,663 | INFO    | [2/7] Ticket : 2509Z13231
+2026-04-29 10:51:58,829 | INFO    |   OK : 99 com, 7 interv
+2026-04-29 10:51:59,458 | INFO    | [3/7] Ticket : 2503R96424
+2026-04-29 10:52:13,836 | INFO    |   OK : 265 com, 13 interv
+2026-04-29 10:52:14,477 | INFO    | [4/7] Ticket : 2511B15086
+2026-04-29 10:52:26,691 | INFO    |   OK : 16 com, 5 interv
+2026-04-29 10:52:27,426 | INFO    | [5/7] Ticket : 2512I83279
+2026-04-29 10:52:39,899 | INFO    |   OK : 53 com, 7 interv
+2026-04-29 10:52:40,563 | INFO    | [6/7] Ticket : 2510P29265
+2026-04-29 10:52:56,786 | INFO    |   OK : 166 com, 11 interv
+2026-04-29 10:52:57,465 | INFO    | [7/7] Ticket : 2601S59815
+2026-04-29 10:53:12,533 | INFO    |   OK : 126 com, 7 interv
+2026-04-29 10:53:15,258 | INFO    |   Commentaires : 7 feuilles dans resultats\commentaires_20260429_105313.xlsx
+2026-04-29 10:53:15,404 | INFO    |   Interventions : 7 feuilles dans resultats\interventions_20260429_105313.xlsx
+2026-04-29 10:53:15,532 | INFO    | ============================================================
+2026-04-29 10:53:15,532 | INFO    |   TERMINÉ !
+2026-04-29 10:53:15,532 | INFO    |   Traités : 7 | OK : 7 | Erreurs : 0
+2026-04-29 10:53:15,532 | INFO    |   Durée   : 2.1 min (204/h)
+2026-04-29 10:53:15,532 | INFO    |   Commentaires : resultats\commentaires_20260429_105313.xlsx
+2026-04-29 10:53:15,532 | INFO    |   Interventions: resultats\interventions_20260429_105313.xlsx
+2026-04-29 10:53:15,532 | INFO    |   Résumé       : resultats\resume_20260429_105313.xlsx
+2026-04-29 10:53:15,532 | INFO    |   JSON         : resultats\oceane_data_20260429_105313.json
+2026-04-29 10:53:15,532 | INFO    | ============================================================

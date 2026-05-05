@@ -1,0 +1,584 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-mono,'Courier New'),monospace}
+:root{
+  --or:#E86A1A;--or-light:#FFF0E6;--or-border:#F5C4A0;
+  --bg:var(--color-background-tertiary);
+  --surface:var(--color-background-primary);
+  --surface2:var(--color-background-secondary);
+  --text:var(--color-text-primary);
+  --muted:var(--color-text-secondary);
+  --hint:var(--color-text-tertiary);
+  --border:var(--color-border-tertiary);
+  --border2:var(--color-border-secondary);
+  --success-bg:var(--color-background-success);
+  --success-text:var(--color-text-success);
+  --info-bg:var(--color-background-info);
+  --info-text:var(--color-text-info);
+  --warn-bg:var(--color-background-warning);
+  --warn-text:var(--color-text-warning);
+  --danger-bg:var(--color-background-danger);
+  --danger-text:var(--color-text-danger);
+}
+.wrap{display:grid;grid-template-columns:260px 1fr;grid-template-rows:auto 1fr;min-height:700px;border:0.5px solid var(--border2);border-radius:var(--border-radius-lg);overflow:hidden;background:var(--bg)}
+.topbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--or);color:#fff}
+.topbar-title{font-size:14px;font-weight:500;letter-spacing:.04em}
+.topbar-badge{font-size:11px;background:rgba(0,0,0,.2);padding:2px 8px;border-radius:4px;margin-left:auto}
+.sidebar{background:var(--surface2);border-right:0.5px solid var(--border);padding:12px 0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.sidebar-section{padding:4px 12px;font-size:11px;color:var(--hint);letter-spacing:.08em;margin-top:8px}
+.ticket-item{padding:8px 12px;cursor:pointer;border-left:3px solid transparent;transition:background .12s}
+.ticket-item:hover{background:var(--color-background-primary)}
+.ticket-item.active{background:var(--color-background-primary);border-left-color:var(--or)}
+.ticket-ref{font-size:12px;font-weight:500;color:var(--text)}
+.ticket-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.ticket-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:3px;margin-top:3px}
+.badge-snosu8{background:var(--info-bg);color:var(--info-text)}
+.badge-pritp1{background:var(--warn-bg);color:var(--warn-text)}
+.badge-wait{background:var(--danger-bg);color:var(--danger-text)}
+.badge-ok{background:var(--success-bg);color:var(--success-text)}
+
+.main{display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;border-bottom:0.5px solid var(--border);background:var(--surface)}
+.tab{padding:10px 16px;font-size:12px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tab.active{color:var(--or);border-bottom-color:var(--or);font-weight:500}
+.content{flex:1;overflow:hidden;display:grid;grid-template-columns:1fr 360px;gap:0}
+
+.pane{overflow-y:auto;padding:16px}
+.pane-title{font-size:13px;font-weight:500;color:var(--text);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.pane-divider{border:none;border-top:0.5px solid var(--border);margin:12px 0}
+
+.ticket-data{background:var(--surface2);border:0.5px solid var(--border);border-radius:var(--border-radius-md);padding:12px;font-size:12px;line-height:1.7}
+.field-row{display:flex;gap:8px;margin-bottom:4px}
+.field-key{color:var(--muted);min-width:120px;flex-shrink:0}
+.field-val{color:var(--text);font-weight:500}
+.field-val.highlight{color:var(--or);cursor:pointer}
+.field-val.highlight:hover{text-decoration:underline}
+.copyable{display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:0 4px;border-radius:3px}
+.copyable:hover{background:var(--warn-bg)}
+
+.log-area{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--border-radius-md);font-size:11px;font-family:var(--font-mono);padding:10px;min-height:160px;max-height:260px;overflow-y:auto;line-height:1.8}
+.log-line{display:flex;gap:8px;padding:1px 0}
+.log-ts{color:var(--hint);flex-shrink:0;width:56px}
+.log-action{flex:1}
+.log-copy{color:#2196F3}
+.log-read{color:var(--success-text)}
+.log-nav{color:var(--warn-text)}
+.log-fill{color:var(--or)}
+.log-decide{color:#9C27B0}
+.log-done{color:var(--success-text);font-weight:500}
+
+.form-pane{border-left:0.5px solid var(--border);background:var(--surface);overflow-y:auto}
+.form-header{padding:12px 16px;background:var(--or-light);border-bottom:0.5px solid var(--or-border);display:flex;align-items:center;gap:8px}
+.form-header-title{font-size:12px;font-weight:500;color:#7A3A0A}
+.form-body{padding:14px 16px}
+.form-field{margin-bottom:14px}
+.form-label{font-size:11px;color:var(--muted);margin-bottom:4px;display:block}
+.form-input{width:100%;padding:6px 10px;font-size:12px;border:0.5px solid var(--border2);border-radius:var(--border-radius-md);background:var(--surface);color:var(--text);font-family:var(--font-mono)}
+.form-input.filled{border-color:var(--or);background:var(--or-light);color:#7A3A0A}
+.form-radio-group{display:flex;flex-direction:column;gap:6px}
+.form-radio{display:flex;align-items:flex-start;gap:8px;padding:6px 8px;border-radius:var(--border-radius-md);cursor:pointer;border:0.5px solid transparent}
+.form-radio:hover{background:var(--surface2)}
+.form-radio.selected{background:var(--or-light);border-color:var(--or-border)}
+.form-radio-dot{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--border2);flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center}
+.form-radio.selected .form-radio-dot{border-color:var(--or)}
+.form-radio.selected .form-radio-dot::after{content:'';width:7px;height:7px;border-radius:50%;background:var(--or);display:block}
+.form-radio-label{font-size:11px;color:var(--text);line-height:1.5}
+.form-textarea{width:100%;padding:8px 10px;font-size:12px;border:0.5px solid var(--border2);border-radius:var(--border-radius-md);background:var(--surface);color:var(--text);font-family:var(--font-mono);resize:vertical;min-height:72px}
+.form-textarea.filled{border-color:var(--or);background:var(--or-light);color:#7A3A0A}
+
+.btn-run{display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--or);color:#fff;border:none;border-radius:var(--border-radius-md);font-size:12px;font-weight:500;cursor:pointer;margin-bottom:12px;width:100%}
+.btn-run:hover{background:#C95A10}
+.btn-run:disabled{background:var(--surface2);color:var(--muted);cursor:not-allowed}
+.btn-small{padding:4px 10px;font-size:11px;background:var(--surface2);border:0.5px solid var(--border2);border-radius:var(--border-radius-md);cursor:pointer;color:var(--text)}
+.btn-small:hover{background:var(--surface)}
+
+.progress-bar{height:3px;background:var(--border);border-radius:2px;margin-bottom:12px;overflow:hidden}
+.progress-fill{height:100%;background:var(--or);transition:width .4s ease;border-radius:2px}
+
+.decision-box{border:0.5px solid var(--border);border-radius:var(--border-radius-md);padding:12px;margin-bottom:10px;background:var(--surface)}
+.decision-title{font-size:11px;color:var(--muted);margin-bottom:6px}
+.decision-result{font-size:13px;font-weight:500;color:var(--text);display:flex;align-items:center;gap:8px}
+.decision-chip{font-size:10px;padding:2px 8px;border-radius:3px;font-weight:500}
+.chip-escalade-oi{background:var(--danger-bg);color:var(--danger-text)}
+.chip-piltso{background:var(--warn-bg);color:var(--warn-text)}
+.chip-pritp1{background:var(--info-bg);color:var(--info-text)}
+
+.anim-typing{display:inline-block;border-right:2px solid var(--or);padding-right:2px}
+.pulse{animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.highlight-field{animation:flashField .5s ease}
+@keyframes flashField{0%{background:rgba(232,106,26,.3)}100%{background:transparent}}
+
+.scroll-indicator{font-size:10px;color:var(--hint);display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.agent-status{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--surface2);border-top:0.5px solid var(--border);font-size:11px;color:var(--muted)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--border2)}
+.status-dot.running{background:var(--or);animation:pulse 1s infinite}
+.status-dot.done{background:var(--success-text)}
+.status-dot.idle{background:var(--border2)}
+
+.hist-row{display:flex;gap:6px;padding:4px 0;border-bottom:0.5px solid var(--border);font-size:11px;align-items:flex-start}
+.hist-date{color:var(--hint);width:110px;flex-shrink:0}
+.hist-eds{color:var(--info-text);width:80px;flex-shrink:0}
+.hist-msg{color:var(--text);flex:1;line-height:1.5}
+.hist-tag{font-size:10px;padding:1px 5px;border-radius:2px;margin-top:2px;display:inline-block}
+.tag-agir{background:var(--info-bg);color:var(--info-text)}
+.tag-goeland{background:var(--success-bg);color:var(--success-text)}
+.tag-gpc{background:var(--warn-bg);color:var(--warn-text)}
+
+.criteria-list{display:flex;flex-direction:column;gap:4px}
+.criteria-item{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:var(--border-radius-md);font-size:11px;border:0.5px solid var(--border)}
+.criteria-item.ok{background:var(--success-bg);border-color:var(--color-border-success,var(--border))}
+.criteria-item.fail{background:var(--danger-bg);border-color:var(--color-border-danger,var(--border))}
+.criteria-item.check{background:var(--warn-bg)}
+.ci-icon{width:14px;height:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px}
+</style>
+
+<h2 class="sr-only">MSURVEY TSO Agent — automated escalation form filling assistant</h2>
+
+<div class="wrap">
+  <div class="topbar">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+    <span class="topbar-title">MSURVEY Agent — TSO Escalation Automation</span>
+    <span class="topbar-badge" id="agent-state-badge">IDLE</span>
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-section">TICKETS OCÉANE</div>
+    <div class="ticket-item active" onclick="selectTicket(0)">
+      <div class="ticket-ref">INC-2303Z39991</div>
+      <div class="ticket-sub">VANNES AGGLO NUMÉRIQUE</div>
+      <span class="ticket-badge badge-snosu8">SNOSU8</span>
+    </div>
+    <div class="ticket-item" onclick="selectTicket(1)">
+      <div class="ticket-ref">INC-2304A12044</div>
+      <div class="ticket-sub">SFR AXIONE — FIBRE</div>
+      <span class="ticket-badge badge-pritp1">PRITP1 &gt;3j</span>
+    </div>
+    <div class="ticket-item" onclick="selectTicket(2)">
+      <div class="ticket-ref">INC-2304B88210</div>
+      <div class="ticket-sub">FREE INFRA — FTTH</div>
+      <span class="ticket-badge badge-wait">OI &gt;15j, pas DPR</span>
+    </div>
+    <div class="ticket-item" onclick="selectTicket(3)">
+      <div class="ticket-ref">INC-2305C00144</div>
+      <div class="ticket-sub">CONSTRUCTEL REVA</div>
+      <span class="ticket-badge badge-ok">DPR dépassée +3j</span>
+    </div>
+    <div style="padding:12px;margin-top:auto">
+      <button class="btn-small" onclick="loadExcel()">+ Charger Excel scraper</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab(this,'tab-ticket')">Ticket Océane</div>
+      <div class="tab" onclick="switchTab(this,'tab-history')">Historique</div>
+      <div class="tab" onclick="switchTab(this,'tab-decision')">Décision agent</div>
+    </div>
+
+    <div class="content">
+      <div class="pane">
+
+        <div id="tab-ticket">
+          <div class="pane-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--or)" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            Données extraites — INC-2303Z39991
+          </div>
+          <div class="ticket-data" id="ticket-data">
+            <div class="field-row"><span class="field-key">Référence support</span><span class="field-val copyable" onclick="copyField('INC-2303Z39991','ref_support')" id="f-ref">INC-2303Z39991</span></div>
+            <div class="field-row"><span class="field-key">OI</span><span class="field-val">VANNES AGGLO NUMÉRIQUE (REVA)</span></div>
+            <div class="field-row"><span class="field-key">Fournisseur</span><span class="field-val">CONSTRUCTEL</span></div>
+            <div class="field-row"><span class="field-key">EDS actif</span><span class="field-val highlight" id="f-eds">SNOSU8</span></div>
+            <div class="field-row"><span class="field-key">Ticket supporté</span><span class="field-val copyable" onclick="copyField('2404X54737','ref_tiers_source')" id="f-sup">2404X54737 — En cours</span></div>
+            <div class="field-row"><span class="field-key">Référence tiers</span><span class="field-val copyable" onclick="copyField('20240417T0663','ref_tiers')" id="f-tiers" style="color:var(--or)">20240417T0663</span></div>
+            <div class="field-row"><span class="field-key">OI activé depuis</span><span class="field-val" id="f-oi-age">18j</span></div>
+            <div class="field-row"><span class="field-key">Dernière action</span><span class="field-val" id="f-last-action">2024-04-12 (7j)</span></div>
+            <div class="field-row"><span class="field-key">DPR communiquée</span><span class="field-val" id="f-dpr" style="color:var(--danger-text)">Non</span></div>
+            <div class="field-row"><span class="field-key">Commentaire sortant</span><span class="field-val" id="f-cs">En attente &gt;5j</span></div>
+          </div>
+          <hr class="pane-divider">
+          <div class="pane-title">Actions agent</div>
+          <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+          <button class="btn-run" id="btn-run" onclick="runAgent()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+            Lancer l'agent sur ce ticket
+          </button>
+          <div class="log-area" id="log"></div>
+        </div>
+
+        <div id="tab-history" style="display:none">
+          <div class="pane-title">Historique commentaires — INC-2303Z39991</div>
+          <div class="scroll-indicator">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+            L'agent parcourt cet historique pour analyser la DPR, les commentaires OI et la date d'activation
+          </div>
+          <div id="history-list">
+            <div class="hist-row" id="h0">
+              <div class="hist-date">24/04/2024 14:22</div>
+              <div class="hist-eds">SNOSU8</div>
+              <div class="hist-msg"><span class="hist-tag tag-agir">AGIR</span><br>#INFO AGIR# Ticket supporté 2404X54737 créé. Ref tiers OI : 20240417T0663</div>
+            </div>
+            <div class="hist-row" id="h1">
+              <div class="hist-date">18/04/2024 09:10</div>
+              <div class="hist-eds">SNOSU8</div>
+              <div class="hist-msg"><span class="hist-tag tag-goeland">GOELAND</span><br>Activation OI reçue. Ticket supporté ouvert chez l'opérateur d'infrastructure.</div>
+            </div>
+            <div class="hist-row" id="h2">
+              <div class="hist-date">18/04/2024 09:12</div>
+              <div class="hist-eds">SNOSU8</div>
+              <div class="hist-msg"><span class="hist-tag tag-agir">AGIR</span><br>#Commentaire sortant OI# Pouvez-vous nous communiquer une DPR ou état d'avancement ?</div>
+            </div>
+            <div class="hist-row" id="h3" style="background:var(--warn-bg)">
+              <div class="hist-date">13/04/2024 16:45</div>
+              <div class="hist-eds">SNOSU8</div>
+              <div class="hist-msg"><span class="hist-tag tag-gpc">GPC</span><br>Dernier retour OI — pas de DPR communiquée. Attente réponse &gt; 5j.</div>
+            </div>
+            <div class="hist-row" id="h4">
+              <div class="hist-date">06/04/2024 11:00</div>
+              <div class="hist-eds">SNOSU8</div>
+              <div class="hist-msg"><span class="hist-tag tag-agir">AGIR</span><br>#Pour AT# ROI sans RDV planifiée. Technicien sous 48h.</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-decision" style="display:none">
+          <div class="pane-title">Analyse décisionnelle agent</div>
+          <div class="decision-box">
+            <div class="decision-title">Motif retenu</div>
+            <div class="decision-result" id="dec-motif">
+              <span class="decision-chip chip-escalade-oi">Choix 9</span>
+              Demander une escalade vers l'OI
+            </div>
+          </div>
+          <div class="criteria-list" id="criteria">
+            <div class="criteria-item ok"><span class="ci-icon">✓</span> EDS actif = SNOSU8 avec ticket supporté</div>
+            <div class="criteria-item ok"><span class="ci-icon">✓</span> Référence tiers présente : 20240417T0663</div>
+            <div class="criteria-item ok"><span class="ci-icon">✓</span> OI activé depuis 18j &gt; 15j seuil</div>
+            <div class="criteria-item ok"><span class="ci-icon">✓</span> Aucune DPR communiquée</div>
+            <div class="criteria-item ok"><span class="ci-icon">✓</span> Commentaire sortant sans réponse &gt;5j</div>
+            <div class="criteria-item ok"><span class="ci-icon">✓</span> Dernière action sur le ticket : 7j &gt; 5j</div>
+            <div class="criteria-item ok"><span class="ci-icon">✓</span> Pas de DERCO en cours (ticket père absent)</div>
+          </div>
+          <hr class="pane-divider">
+          <div class="pane-title">Message généré</div>
+          <div class="ticket-data" style="color:var(--text)">
+            Bonjour, serait-il possible de nous fournir une DPR ou un état d'avancement ? Cordialement
+          </div>
+        </div>
+      </div>
+
+      <div class="form-pane">
+        <div class="form-header">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7A3A0A" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="form-header-title">Formulaire MSURVEY — Escalade PILTSO</span>
+        </div>
+        <div class="form-body">
+          <div class="form-field">
+            <label class="form-label">Référence ticket support</label>
+            <input class="form-input" id="fi-ref" placeholder="INC-XXXX" readonly>
+          </div>
+          <div class="form-field">
+            <label class="form-label">Dernière action ou commentaire significatif</label>
+            <input class="form-input" id="fi-date" placeholder="jj/mm/aaaa" readonly>
+          </div>
+          <div class="form-field">
+            <label class="form-label">L'OI est-il activé ?</label>
+            <div class="form-radio-group">
+              <div class="form-radio" id="fr-oui" onclick="selectRadio('oi','oui')">
+                <div class="form-radio-dot" id="dot-oui"></div>
+                <span class="form-radio-label">OUI</span>
+              </div>
+              <div class="form-radio" id="fr-non" onclick="selectRadio('oi','non')">
+                <div class="form-radio-dot" id="dot-non"></div>
+                <span class="form-radio-label">NON</span>
+              </div>
+            </div>
+          </div>
+          <div class="form-field">
+            <label class="form-label">Quel EDS est activé ?</label>
+            <div class="form-radio-group">
+              <div class="form-radio" id="fr-eds-snosu8" onclick="selectRadio('eds','snosu8')"><div class="form-radio-dot" id="dot-eds-snosu8"></div><span class="form-radio-label">SNOSU8</span></div>
+              <div class="form-radio" id="fr-eds-ca" onclick="selectRadio('eds','ca')"><div class="form-radio-dot" id="dot-eds-ca"></div><span class="form-radio-label">CA, autre</span></div>
+              <div class="form-radio" id="fr-eds-pritp1" onclick="selectRadio('eds','pritp1')"><div class="form-radio-dot" id="dot-eds-pritp1"></div><span class="form-radio-label">PRITP1</span></div>
+              <div class="form-radio" id="fr-eds-cabl" onclick="selectRadio('eds','cabl')"><div class="form-radio-dot" id="dot-eds-cabl"></div><span class="form-radio-label">EDS CABL</span></div>
+            </div>
+          </div>
+          <div class="form-field">
+            <label class="form-label">Quel est mon besoin ?</label>
+            <div class="form-radio-group" id="besoin-group">
+              <div class="form-radio" id="fr-b1" onclick="selectRadio('besoin','1')"><div class="form-radio-dot" id="dot-b1"></div><span class="form-radio-label">1) Pour UCI : Activer l'OI</span></div>
+              <div class="form-radio" id="fr-b2" onclick="selectRadio('besoin','2')"><div class="form-radio-dot" id="dot-b2"></div><span class="form-radio-label">2) Pour UCI : Transmettre une information à l'OI</span></div>
+              <div class="form-radio" id="fr-b3" onclick="selectRadio('besoin','3')"><div class="form-radio-dot" id="dot-b3"></div><span class="form-radio-label">3) Pour UCI : Activer mon EDS</span></div>
+              <div class="form-radio" id="fr-b4" onclick="selectRadio('besoin','4')"><div class="form-radio-dot" id="dot-b4"></div><span class="form-radio-label">4) Pour UCI : activer le robot rdv suggéré pour déclencher ROI</span></div>
+              <div class="form-radio" id="fr-b5" onclick="selectRadio('besoin','5')"><div class="form-radio-dot" id="dot-b5"></div><span class="form-radio-label">5) Pour UCI : Rendre le ticket à l'AT</span></div>
+              <div class="form-radio" id="fr-b6" onclick="selectRadio('besoin','6')"><div class="form-radio-dot" id="dot-b6"></div><span class="form-radio-label">6) Demander une escalade vers Téléperformance (PRITP1)</span></div>
+              <div class="form-radio" id="fr-b7" onclick="selectRadio('besoin','7')"><div class="form-radio-dot" id="dot-b7"></div><span class="form-radio-label">7) Pour UCI : activer la CA d'une autre UCI (zone dentelle)</span></div>
+              <div class="form-radio" id="fr-b8" onclick="selectRadio('besoin','8')"><div class="form-radio-dot" id="dot-b8"></div><span class="form-radio-label">8) Demander une escalade vers PILTSO sur Ticket sans action sur SNOSU8</span></div>
+              <div class="form-radio" id="fr-b9" onclick="selectRadio('besoin','9')"><div class="form-radio-dot" id="dot-b9"></div><span class="form-radio-label">9) Demander une escalade vers l'OI</span></div>
+              <div class="form-radio" id="fr-b10" onclick="selectRadio('besoin','10')"><div class="form-radio-dot" id="dot-b10"></div><span class="form-radio-label">10) Escalade vers la CA BL (CA activée depuis plus de 7j)</span></div>
+              <div class="form-radio" id="fr-b11" onclick="selectRadio('besoin','11')"><div class="form-radio-dot" id="dot-b11"></div><span class="form-radio-label">11) Client rétabli depuis plus de 48h — demander clôture</span></div>
+            </div>
+          </div>
+          <div class="form-field" id="msg-field" style="display:none">
+            <label class="form-label">Motif de l'escalade vers l'OI</label>
+            <textarea class="form-textarea" id="fi-msg" placeholder="Saisissez votre réponse." readonly></textarea>
+          </div>
+          <div class="form-field" id="tiers-field" style="display:none">
+            <label class="form-label">Référence tiers (ticket supporté)</label>
+            <input class="form-input" id="fi-tiers" placeholder="Ref tiers OI" readonly>
+          </div>
+          <button class="btn-run" id="btn-submit" disabled style="margin-top:8px;justify-content:center">
+            Suivant →
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="agent-status">
+      <div class="status-dot idle" id="status-dot"></div>
+      <span id="status-msg">Agent en attente — sélectionner un ticket puis lancer</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const tickets=[
+  {
+    ref:'INC-2303Z39991',oi:'VANNES AGGLO NUMÉRIQUE (REVA)',fournisseur:'CONSTRUCTEL',
+    eds:'SNOSU8',supporte:'2404X54737',tiers:'20240417T0663',oi_age:18,
+    last_action:'12/04/2024 (7j)',dpr:false,cs_attente:true,
+    motif:9,message:'Bonjour, serait-il possible de nous fournir une DPR ou un état d\'avancement ? Cordialement'
+  },
+  {
+    ref:'INC-2304A12044',oi:'SFR AXIONE',fournisseur:'AXIONE',
+    eds:'PRITP1',supporte:'2304X00122',tiers:'SFR-2304-00188',oi_age:4,
+    last_action:'10/04/2024 (4j)',dpr:false,cs_attente:false,
+    motif:6,message:'Bonjour, PRITP1 est activé depuis plus de 3j sans action. Merci de reprendre le traitement. Cordialement'
+  },
+  {
+    ref:'INC-2304B88210',oi:'FREE INFRA',fournisseur:'FREE',
+    eds:'SNOSU8',supporte:'2304Y99001',tiers:'FREE-88210-TK',oi_age:17,
+    last_action:'08/04/2024 (6j)',dpr:false,cs_attente:true,
+    motif:9,message:'Bonjour, l\'OI est activé depuis plus de 15j sans communication de DPR. Merci de nous fournir un état d\'avancement. Cordialement'
+  },
+  {
+    ref:'INC-2305C00144',oi:'CONSTRUCTEL REVA',fournisseur:'CONSTRUCTEL',
+    eds:'SNOSU8',supporte:'2405X12233',tiers:'20240417T0663',oi_age:22,
+    last_action:'01/04/2024 (10j)',dpr:true,dpr_val:'15/04/2024',
+    motif:9,message:'Bonjour, la DPR communiquée (15/04/2024) est dépassée de plus de 3j. Merci de nous indiquer la situation. Cordialement'
+  }
+];
+let currentTicket=0;
+let running=false;
+
+function selectTicket(i){
+  currentTicket=i;
+  document.querySelectorAll('.ticket-item').forEach((el,idx)=>el.classList.toggle('active',idx===i));
+  const t=tickets[i];
+  document.querySelector('.pane-title').textContent='Données extraites — '+t.ref;
+  document.getElementById('f-ref').textContent=t.ref;
+  document.getElementById('f-eds').textContent=t.eds;
+  document.getElementById('f-sup').textContent=t.supporte+' — En cours';
+  document.getElementById('f-tiers').textContent=t.tiers;
+  document.getElementById('f-oi-age').textContent=t.oi_age+'j';
+  document.getElementById('f-last-action').textContent=t.last_action;
+  document.getElementById('f-dpr').textContent=t.dpr?'Oui — '+t.dpr_val:'Non';
+  document.getElementById('f-dpr').style.color=t.dpr?'var(--warn-text)':'var(--danger-text)';
+  resetForm();
+  document.getElementById('log').innerHTML='';
+  setProgress(0);
+  document.getElementById('btn-run').disabled=false;
+  setStatus('idle','Ticket sélectionné — prêt à lancer');
+}
+
+function resetForm(){
+  ['fi-ref','fi-date','fi-msg','fi-tiers'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.value='';el.classList.remove('filled');
+  });
+  document.querySelectorAll('.form-radio').forEach(r=>r.classList.remove('selected'));
+  document.querySelectorAll('.form-radio-dot').forEach(d=>{d.style.borderColor='';const c=d.querySelector('::after');});
+  document.querySelectorAll('.form-radio-dot').forEach(d=>d.innerHTML='');
+  document.getElementById('msg-field').style.display='none';
+  document.getElementById('tiers-field').style.display='none';
+  document.getElementById('btn-submit').disabled=true;
+}
+
+function selectRadio(group,val){
+  const groupMap={oi:['oui','non'],eds:['snosu8','ca','pritp1','cabl'],besoin:['1','2','3','4','5','6','7','8','9','10','11']};
+  groupMap[group].forEach(v=>{
+    const r=document.getElementById('fr-'+( group==='besoin'?'b':group===group?group+'-':'')+( group==='besoin'?v: group+'-'+v ));
+    if(r)r.classList.remove('selected');
+    const d=document.getElementById('dot-'+(group==='besoin'?'b':group+'-')+( group==='besoin'?v:v));
+    if(d)d.innerHTML='';
+  });
+  const selId='fr-'+(group==='besoin'?'b':group+'-')+(group==='besoin'?val:val);
+  const dotId='dot-'+(group==='besoin'?'b':group+'-')+(group==='besoin'?val:val);
+  const selEl=document.getElementById(selId);
+  const dotEl=document.getElementById(dotId);
+  if(selEl)selEl.classList.add('selected');
+  if(dotEl)dotEl.innerHTML='<div style="width:7px;height:7px;border-radius:50%;background:var(--or)"></div>';
+}
+
+function copyField(val,field){
+  const el=document.getElementById('f-'+field.replace('ref_','').replace('_source',''));
+  if(el){el.classList.add('highlight-field');setTimeout(()=>el.classList.remove('highlight-field'),600);}
+}
+
+function log(msg,cls,delay){
+  return new Promise(res=>{
+    setTimeout(()=>{
+      const area=document.getElementById('log');
+      const line=document.createElement('div');
+      line.className='log-line';
+      const now=new Date();
+      const ts=now.toTimeString().substr(0,5);
+      line.innerHTML=`<span class="log-ts">${ts}</span><span class="log-action ${cls}">${msg}</span>`;
+      area.appendChild(line);
+      area.scrollTop=area.scrollHeight;
+      res();
+    },delay||0);
+  });
+}
+
+function setProgress(p){document.getElementById('prog').style.width=p+'%';}
+function setStatus(state,msg){
+  const dot=document.getElementById('status-dot');
+  dot.className='status-dot '+(state==='running'?'running':state==='done'?'done':'idle');
+  document.getElementById('status-msg').textContent=msg;
+  document.getElementById('agent-state-badge').textContent=state==='running'?'EN COURS':state==='done'?'TERMINÉ':'IDLE';
+}
+
+function typeInto(id,text,delay){
+  return new Promise(res=>{
+    setTimeout(()=>{
+      const el=document.getElementById(id);
+      let i=0;
+      el.classList.add('filled');
+      const iv=setInterval(()=>{
+        el.value=text.substr(0,++i);
+        if(i>=text.length){clearInterval(iv);res();}
+      },30);
+    },delay||0);
+  });
+}
+
+async function runAgent(){
+  if(running)return;
+  running=true;
+  const t=tickets[currentTicket];
+  document.getElementById('btn-run').disabled=true;
+  resetForm();
+  setStatus('running','Agent en cours d\'exécution...');
+
+  await log('🔍 Lecture du fichier Excel scraper — feuille : '+t.ref,'log-read',100);
+  setProgress(5);
+  await log('📄 Extraction champ [Référence support] → "'+t.ref+'"','log-read',600);
+  setProgress(10);
+  await log('📄 Extraction champ [EDS actif] → "'+t.eds+'"','log-read',400);
+  setProgress(15);
+  await log('📄 Extraction champ [Ticket supporté] → "'+t.supporte+'"','log-read',400);
+  setProgress(18);
+  await log('📄 Extraction champ [Référence tiers] → "'+t.tiers+'"','log-read',400);
+  setProgress(22);
+  await log('📄 Extraction champ [OI activé depuis] → '+t.oi_age+'j','log-read',400);
+  setProgress(26);
+  await log('📄 Extraction champ [Dernière action] → '+t.last_action,'log-read',400);
+  setProgress(30);
+
+  await log('🧮 Analyse des règles métier TSO...','log-decide',800);
+  setProgress(35);
+
+  if(t.eds==='SNOSU8'){
+    await log('✓ EDS = SNOSU8 — prérequis OI validé','log-decide',400);
+  }else if(t.eds==='PRITP1'){
+    await log('✓ EDS = PRITP1 — analyse escalade TP','log-decide',400);
+  }
+  await log('✓ OI activé depuis '+t.oi_age+'j '+(t.oi_age>15?'> 15j → seuil escalade OI atteint':'≤ 15j'),'log-decide',400);
+  await log((t.dpr?'⚠ DPR présente : '+t.dpr_val+' — vérif dépassement':'✓ Aucune DPR communiquée — condition escalade OI validée'),'log-decide',400);
+  setProgress(45);
+  await log('✓ Commentaire sortant sans réponse depuis > 5j','log-decide',400);
+  setProgress(50);
+  await log('→ Motif retenu : Choix '+t.motif+' — '+getMotiflabel(t.motif),'log-decide',500);
+  setProgress(55);
+
+  await log('🌐 Navigation vers formulaire MSURVEY...','log-nav',700);
+  await log('↔ Bascule fenêtre : ticket Océane → MSURVEY','log-nav',500);
+  setProgress(60);
+
+  await log('📋 Copie référence support "'+t.ref+'" → champ formulaire','log-copy',600);
+  document.getElementById('f-ref').classList.add('highlight-field');
+  await typeInto('fi-ref',t.ref,200);
+  setProgress(65);
+
+  await log('📋 Copie date dernière action → champ formulaire','log-copy',500);
+  const dateStr=t.last_action.split(' ')[0];
+  await typeInto('fi-date',dateStr,300);
+  setProgress(68);
+
+  await log('🖱 Clic radio "OI activé = OUI"','log-fill',500);
+  await new Promise(r=>setTimeout(r,400));
+  selectRadio('oi','oui');
+  setProgress(72);
+
+  await log('🖱 Clic radio "EDS = '+t.eds+'"','log-fill',400);
+  await new Promise(r=>setTimeout(r,400));
+  selectRadio('eds',t.eds.toLowerCase());
+  setProgress(76);
+
+  await log('🖱 Clic radio "Besoin = Choix '+t.motif+'"','log-fill',500);
+  await new Promise(r=>setTimeout(r,500));
+  selectRadio('besoin',String(t.motif));
+  setProgress(80);
+
+  if(t.motif===9||t.motif===6){
+    document.getElementById('msg-field').style.display='block';
+    document.getElementById('tiers-field').style.display='block';
+    await log('📝 Génération du message d\'escalade...','log-fill',600);
+    setProgress(85);
+    await typeInto('fi-msg',t.message,400);
+    setProgress(90);
+    await log('📋 Copie référence tiers "'+t.tiers+'" → champ formulaire','log-copy',500);
+    document.getElementById('f-tiers').classList.add('highlight-field');
+    await typeInto('fi-tiers',t.tiers,300);
+  }
+  setProgress(95);
+
+  await log('↔ Bascule fenêtre : MSURVEY → ticket Océane (vérification)','log-nav',600);
+  await log('✅ Tous les champs remplis — formulaire prêt à soumettre','log-done',500);
+  setProgress(100);
+
+  document.getElementById('btn-submit').disabled=false;
+  setStatus('done','Agent terminé — formulaire prêt');
+  running=false;
+}
+
+function getMotiflabel(n){
+  const m={1:'Activer l\'OI',2:'Transmettre info OI',3:'Activer EDS',4:'Robot RDV ROI',
+    5:'Rendre ticket AT',6:'Escalade Téléperformance PRITP1',7:'Activer CA zone dentelle',
+    8:'Escalade PILTSO SNOSU8 sans action',9:'Escalade vers l\'OI',10:'Escalade CA BL',11:'Clôture client rétabli'};
+  return m[n]||'Inconnu';
+}
+
+function switchTab(el,tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-ticket').style.display='none';
+  document.getElementById('tab-history').style.display='none';
+  document.getElementById('tab-decision').style.display='none';
+  document.getElementById(tab).style.display='block';
+}
+
+function loadExcel(){
+  setStatus('idle','Chargement simulé du fichier Excel scraper — '+tickets.length+' tickets détectés');
+  document.querySelectorAll('.ticket-item').forEach(el=>{el.style.opacity='0.5';setTimeout(()=>el.style.opacity='1',600);});
+}
+
+document.getElementById('btn-submit').addEventListener('click',()=>{
+  const t=tickets[currentTicket];
+  log('🚀 Soumission du formulaire MSURVEY pour '+t.ref,'log-done',0);
+  setStatus('done','Formulaire soumis — mail envoyé aux équipes RSAV');
+  document.getElementById('btn-submit').disabled=true;
+  document.getElementById('btn-submit').textContent='✓ Soumis';
+});
+</script>
