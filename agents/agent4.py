@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import logging
 import os
@@ -98,8 +99,8 @@ GEMINI_RATE_LIMIT = _c("vision", "gemini_rate_limit_s", default=7.0)
 GEMINI_MODELS: list[str] = _c("vision", "gemini_fallback_models", default=[
     "gemini-2.0-flash-lite",
     "gemini-2.0-flash",
+    "gemini-2.5-flash-lite-preview-06-17",
     "gemini-2.5-flash",
-    "gemini-flash-lite-latest",
 ])
 
 # Selenium / Océane
@@ -369,7 +370,8 @@ def check_vision_backend(mode: str = "ollama") -> bool:
         if not key:
             log.error(
                 "GEMINI_API_KEY manquante.\n"
-                "  → export GEMINI_API_KEY=votre_cle"
+                "  → Windows : $env:GEMINI_API_KEY= AIzaSyBlGL7PPJXCREI_Sg2xi5b3yfK2diisPo0 \n"
+                
             )
             return False
         log.info("Vision : Gemini (fallback 4 modèles) — clé trouvée")
@@ -393,93 +395,196 @@ def _selenium_screenshot_b64(driver) -> str:
     return base64.b64encode(driver.get_screenshot_as_png()).decode()
 
 
-def _ask_vision_ollama(image_b64: str, question: str) -> str:
+def _scroll_and_capture(driver, max_iter: int = MAX_SCROLL_ITER,
+                        step_px: int = SCROLL_STEP_PX) -> list[str]:
+    """Scroll de haut en bas et capture un screenshot à chaque étape (dédoublonnage par MD5)."""
+    driver.execute_script("window.scrollTo(0, 0)")
+    pause(0.4)
+
+    screenshots: list[str] = []
+    seen: set[str] = set()
+
+    for _ in range(max_iter):
+        try:
+            img_bytes = driver.get_screenshot_as_png()
+            if not img_bytes:
+                pause(0.6)
+                img_bytes = driver.get_screenshot_as_png()
+            if not img_bytes:
+                log.warning("  ⚠  Screenshot vide — arrêt scroll")
+                break
+        except Exception as exc:
+            log.warning("  ⚠  Screenshot erreur : %s — arrêt scroll", exc)
+            break
+
+        h = hashlib.md5(img_bytes).hexdigest()
+        if h not in seen:
+            screenshots.append(base64.b64encode(img_bytes).decode())
+            seen.add(h)
+
+        try:
+            at_bottom = driver.execute_script(
+                "return (window.innerHeight + window.scrollY) >= document.body.scrollHeight - 10"
+            )
+        except Exception:
+            break
+        if at_bottom:
+            break
+
+        driver.execute_script(f"window.scrollBy(0, {step_px})")
+        pause(0.4)
+
+    log.info("  Scroll : %d captures uniques", len(screenshots))
+    driver.execute_script("window.scrollTo(0, 0)")
+    return screenshots
+
+
+def _ask_vision_ollama(images_b64: list[str], question: str) -> str:
+    """Ollama Vision llava:7b - Optimisé timeout."""
+    
+    # Config (adapte tes variables)
     payload = {
-        "model":   OLLAMA_MODEL,
-        "prompt":  question,
-        "images":  [image_b64],
-        "stream":  False,
-        "options": {"temperature": 0.1, "num_predict": OLLAMA_MAX_TOKENS},
+        "model": "llava:7b",  # ou OLLAMA_MODEL si défini
+        "prompt": question[:2000],  # Tronque long prompt
+        "images": images_b64[:2],  # Max 2 images (perf)
+        "stream": False,
+        "options": {
+            "temperature": 0.1,
+            "num_predict": 300,  # Réponse courte
+            "top_p": 0.9
+        }
     }
+    
     try:
-        r = requests.post(OLLAMA_URL, json=payload, timeout=OLLAMA_TIMEOUT)
+        r = requests.post('http://localhost:11434/api/generate', 
+                         json=payload, 
+                         timeout=45)  # 45s strict
+        
         r.raise_for_status()
-        return r.json().get("response", "").strip()
+        result = r.json().get("response", "").strip()
+        
+        if result:
+            log.info("✅ Ollama OK (%d chars)", len(result))
+            return result
+        else:
+            log.warning("⚠ Ollama vide")
+            return '{"error": "empty_response"}'
+            
     except requests.Timeout:
-        log.warning("  ⚠  Ollama timeout")
-        return ""
+        log.warning("⏰ Ollama timeout (120s)")
+        return '{"error": "timeout"}'
+    except requests.HTTPError as e:
+        log.warning("❌ Ollama HTTP %s", e.response.status_code)
+        return '{"error": "http_error"}'
     except Exception as e:
-        log.warning("  ⚠  Ollama erreur : %s", e)
-        return ""
+        log.warning("❌ Ollama exception: %s", str(e)[:50])
+        return '{"error": "exception"}'
+    
 
+def _wait_keeping_driver_alive(driver, total_seconds: float) -> None:
+    """Attend total_seconds en pingant le driver toutes les 10s pour éviter le timeout Edge."""
+    elapsed = 0.0
+    while elapsed < total_seconds:
+        chunk = min(10.0, total_seconds - elapsed)
+        time.sleep(chunk)
+        elapsed += chunk
+        try:
+            _ = driver.window_handles  # ping keepalive
+        except Exception:
+            break
 
-def _ask_vision_gemini(image_b64: str, question: str) -> str:
+def _ask_vision_gemini(images_b64: list[str], question: str,  driver=None) -> str:
     """
-    Gemini vision avec fallback automatique sur 4 modèles.
-    Gère le rate-limit (429) en attendant et en basculant sur le modèle suivant.
-    Inspiré du skill data-scraper-agent — modèle de fallback chain.
+    Envoie toutes les images en UN SEUL appel Gemini (économise le quota free tier).
+    Fallback automatique sur 4 modèles. Sur 429 global : attente 60s et nouvelle tentative.
     """
     global _gemini_last_call
 
     try:
-        import google.generativeai as genai
+        from google import genai as _gai
         import PIL.Image
         import io as _io
     except ImportError:
-        log.error("google-generativeai non installé. → pip install google-generativeai pillow")
+        log.error("google-genai non installé. → pip install google-genai pillow")
         return ""
 
     key = os.environ.get("GEMINI_API_KEY", "")
     if not key:
-        log.error("GEMINI_API_KEY manquante")
+        log.error("GEMINI_API_KEY manquante. → $env:GEMINI_API_KEY='votre_cle'")
         return ""
 
-    genai.configure(api_key=key)
-    img = PIL.Image.open(_io.BytesIO(base64.b64decode(image_b64)))
-
-    # Respecter le rate limit global entre appels
     elapsed = time.time() - _gemini_last_call
     if elapsed < GEMINI_RATE_LIMIT:
         pause(GEMINI_RATE_LIMIT - elapsed)
 
-    for model_name in GEMINI_MODELS:
-        try:
-            _gemini_last_call = time.time()
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content([question, img])
-            if response.text:
-                log.debug("  Vision OK via %s", model_name)
-                return response.text.strip()
-        except Exception as e:
-            err_str = str(e).lower()
-            if "429" in err_str or "quota" in err_str or "resource" in err_str:
-                log.warning("  ⚠  %s quota épuisé → modèle suivant", model_name)
-                pause(2.0)
-                continue
-            if "404" in err_str:
-                log.warning("  ⚠  %s non disponible → modèle suivant", model_name)
-                continue
-            log.warning("  ⚠  Gemini %s erreur : %s", model_name, e)
-            break
+    client = _gai.Client(api_key=key)
+    imgs = [PIL.Image.open(_io.BytesIO(base64.b64decode(b))) for b in images_b64]
+    contents = [question] + imgs
 
-    log.error("  ✗ Tous les modèles Gemini ont échoué")
+    def _try_models(wait_on_429: float) -> str:
+        for model_name in GEMINI_MODELS:
+            try:
+                _gemini_last_call = time.time()
+                response = client.models.generate_content(model=model_name, contents=contents)
+                if response.text:
+                    log.info("  Vision OK via %s (%d image(s))", model_name, len(imgs))
+                    return response.text.strip()
+            except Exception as e:
+                err_str = str(e).lower()
+                if "429" in err_str or "quota" in err_str or "resource_exhausted" in err_str:
+                    log.warning("  ⚠  %s quota → attente %.0fs + modèle suivant", model_name, wait_on_429)
+                    pause(wait_on_429)
+                    continue
+                if "503" in err_str or "unavailable" in err_str or "overloaded" in err_str:
+                    log.warning("  ⚠  %s surchargé → modèle suivant", model_name)
+                    pause(4.0)
+                    continue
+                if "404" in err_str or "not_found" in err_str:
+                    log.warning("  ⚠  %s non disponible → modèle suivant", model_name)
+                    continue
+                log.warning("  ⚠  Gemini %s erreur : %s", model_name, e)
+                break
+        return ""
+
+    result = _try_models(wait_on_429=5.0)
+    if result:
+        return result
+
+    # Tous les modèles ont échoué → attente 60s (reset quota free tier) et une dernière tentative
+    log.warning("  ⚠  Quota épuisé sur tous les modèles — attente 60s (reset free tier)…")
+    _wait_keeping_driver_alive(driver, 60.0)
+    result = _try_models(wait_on_429=10.0)
+    if result:
+        return result
+
+    log.error("  ✗ Tous les modèles Gemini ont échoué après retry")
     return ""
 
 
-def ask_vision(image_b64: str, question: str) -> str:
+def ask_vision(images_b64: list[str], question: str,  driver=None) -> str:
+    """Appel vision sur une seule image."""
     if _vision_mode == "gemini":
-        return _ask_vision_gemini(image_b64, question)
-    return _ask_vision_ollama(image_b64, question)
+        return _ask_vision_gemini([images_b64], question)
+    return _ask_vision_ollama([images_b64], question)
 
 
-def ask_vision_json(image_b64: str, question: str) -> dict:
+def ask_vision_multi(images_b64: list[str], question: str,  driver=None) -> str:
+    """Appel vision sur plusieurs images en un seul appel (économise le quota)."""
+    if not images_b64:
+        return ""
+    if _vision_mode == "gemini":
+        return _ask_vision_gemini(images_b64, question)
+    return _ask_vision_ollama(images_b64, question)
+
+
+def ask_vision_json(images_b64: list[str], question: str,  driver=None) -> dict:
     prompt = (
         question
         + "\n\nIMPORTANT : Réponds UNIQUEMENT avec un objet JSON valide. "
           "Pas de texte avant ni après. Pas de balises ```json. "
           "Utilise null pour les valeurs non trouvées."
     )
-    raw = ask_vision(image_b64, prompt)
+    raw = ask_vision(images_b64, prompt)
     raw_clean = re.sub(r"```json|```", "", raw, flags=re.IGNORECASE).strip()
     match = re.search(r"\{.*\}", raw_clean, re.DOTALL)
     if match:
@@ -494,28 +599,36 @@ def ask_vision_json(image_b64: str, question: str) -> dict:
 def ask_vision_json_multi(images_b64: list[str], question: str,
                           feedback_prompt: str = "") -> dict:
     """
-    Envoie la capture principale enrichie du contexte feedback.
-    Complète avec l'image suivante pour les champs null.
+    Envoie TOUTES les captures en un seul appel vision.
+    Un seul appel = économie de quota (surtout critique sur le free tier Gemini).
     """
-    full_question = question
-    if feedback_prompt:
-        full_question = full_question + "\n\n" + feedback_prompt
+    if not images_b64:
+        return {}
 
-    result = ask_vision_json(
-        images_b64[0],
-        full_question + "\n(Ceci est la partie haute de la page, la plus récente.)"
+    full_question = (
+        question
+        + "\n\nIMPORTANT : Réponds UNIQUEMENT avec un objet JSON valide. "
+          "Pas de texte avant ni après. Pas de balises ```json. "
+          "Utilise null pour les valeurs non trouvées."
     )
-    null_keys = [k for k, v in result.items() if v is None or str(v).lower() == "null"]
-    if null_keys and len(images_b64) > 1:
-        log.info("  Complétion image milieu pour : %s", null_keys)
-        partial = ask_vision_json(
-            images_b64[1],
-            f"Trouve uniquement ces champs : {null_keys}.\n" + question.split("\n")[0],
+    if feedback_prompt:
+        full_question += "\n\n" + feedback_prompt
+    if len(images_b64) > 1:
+        full_question += (
+            f"\n\n({len(images_b64)} captures de la page, de haut en bas. "
+            "La première capture contient les commentaires les plus récents.)"
         )
-        for k in null_keys:
-            if partial.get(k) and str(partial[k]).lower() not in ("null", "none", ""):
-                result[k] = partial[k]
-    return result
+
+    raw = ask_vision_multi(images_b64, full_question)
+    raw_clean = re.sub(r"```json|```", "", raw, flags=re.IGNORECASE).strip()
+    match = re.search(r"\{.*\}", raw_clean, re.DOTALL)
+    if match:
+        try:
+            return json.loads(match.group(0))
+        except json.JSONDecodeError:
+            pass
+    log.warning("  ⚠  JSON invalide (multi) : %r", raw_clean[:200])
+    return {}
 
 
 # =============================================================================
@@ -840,14 +953,19 @@ def _get_eds_from_interventions(driver, ticket_num: str) -> str:
         click_tab_smart(driver, "interventions", "Type intervention") or \
         click_tab_smart(driver, "Interventions", "Type")
         pause(1.0)
-        eds = ask_vision(
-            _selenium_screenshot_b64(driver),
-            f"Dans l'onglet interventions du ticket {ticket_num}, "
-            "quel est le code EDS actif (SNOSU8, PRITP1, WLKEIC…) ? Code uniquement.",
-        ).strip().upper()
+        eds = ""
+        for img in _scroll_and_capture(driver):
+            r = ask_vision(
+                img,
+                f"Dans l'onglet interventions du ticket {ticket_num}, "
+                "quel est le code EDS actif (SNOSU8, PRITP1, WLKEIC…) ? Code uniquement.",
+            ).strip().upper()
+            if r and r not in ("NULL", "NONE", ""):
+                eds = r
+                break
         enter_ticket_iframe(driver)
         click_tab_smart(driver, "commentaires", "Commentaire N°")
-        return eds if eds not in ("NULL", "NONE", "") else ""
+        return eds
     except Exception as e:
         log.warning("  EDS fallback erreur : %s", e)
         return ""
@@ -870,7 +988,7 @@ Extrait :
 - "ref_tiers": valeur après "Référence tiers". null si absent.
 - "ticket_supporte": numéro ticket lié format YYYYLNNNNN. null si absent.
 - "eds_actif": code EDS actif (SNOSU8, PRITP1, WLKEIC) dans "Dernier acteur". null si absent.
-""")
+""" , driver=driver)
     t.ref_tiers       = clean_null(header.get("ref_tiers"))
     t.ticket_supporte = clean_null(header.get("ticket_supporte"))
     t.eds_actif       = clean_null(header.get("eds_actif"))
@@ -885,16 +1003,7 @@ Extrait :
                 break
     pause(1.0)
 
-    driver.execute_script("window.scrollTo(0, 0)")
-    pause(0.4)
-    img_top = _selenium_screenshot_b64(driver)
-    driver.execute_script(f"window.scrollBy(0, {SCROLL_STEP_PX})")
-    pause(0.4)
-    img_mid = _selenium_screenshot_b64(driver)
-    driver.execute_script(f"window.scrollBy(0, {SCROLL_STEP_PX})")
-    pause(0.4)
-    img_bot = _selenium_screenshot_b64(driver)
-    driver.execute_script("window.scrollTo(0, 0)")
+    imgs = _scroll_and_capture(driver)
 
     QUESTION = f"""
 Analyse le tableau des commentaires du ticket Océane {ticket_num}.
@@ -914,10 +1023,7 @@ Extrait (null si non trouvé) :
 "is_sfr_xp_fibre"     : true si route occupée / SFR XP Fibre.
 "ticket_supporte_clos": true si mention clôture ticket supporté.
 """
-    # Injection du feedback dans le prompt pour améliorer l'extraction
-    comments_data = ask_vision_json_multi(
-        [img_top, img_mid, img_bot], QUESTION, feedback_prompt=feedback_prompt
-    )
+    comments_data = ask_vision_json_multi(imgs, QUESTION, feedback_prompt=feedback_prompt)
     log.info("  Commentaires : %s", str(comments_data)[:300])
 
     def gs(k): return clean_null(comments_data.get(k))

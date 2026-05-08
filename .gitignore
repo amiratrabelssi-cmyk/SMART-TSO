@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Logs
+*.log
+logs/
+
+# Debug screenshots
+*.png
+debug/
+
+# Données test / exports
+*.xlsx
+*.csv
+*.json
+commentaires_*.xlsx
+interventions_*.xlsx
+resume_*.xlsx
+
+# Session navigateur
+orange_session/
+data/feedback.json
+
+# Divers
+.env
+config.yaml
